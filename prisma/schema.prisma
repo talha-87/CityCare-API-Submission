@@ -1,0 +1,271 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CITIZEN
+  STAFF
+  ADMIN
+}
+
+model User {
+  id                 String            @id @default(uuid())
+  name               String
+  email              String            @unique
+  password           String
+  phone              String?
+  profileImage       String?
+  role               UserRole          @default(CITIZEN)
+  isActive           Boolean           @default(true)
+  complaints         Complaint[]       @relation("CitizenComplaints")
+  assignedComplaints Assignment[]      @relation("StaffAssignments")
+  createdAssignments Assignment[]      @relation("AdminAssignments")
+  statusUpdates      ComplaintUpdate[] @relation("ComplaintStatusUpdates")
+  feedbacks          Feedback[]        @relation("CitizenFeedbacks")
+  notifications      Notification[]
+  serviceApplications ServiceApplication[]
+  payments            Payment[]
+  auditLogs           AuditLog[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  categories Category[]
+}
+
+model Category {
+  id           String      @id @default(uuid())
+  name         String
+  description  String?
+  departmentId String
+  isActive     Boolean     @default(true)
+  complaints   Complaint[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@unique([name, departmentId])
+  @@index([departmentId])
+}
+
+enum ComplaintStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  CLOSED
+}
+
+enum ComplaintPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Complaint {
+  id          String            @id @default(uuid())
+  title       String
+  description String
+  location    String
+  latitude    Float?
+  longitude   Float?
+  status      ComplaintStatus   @default(SUBMITTED)
+  priority    ComplaintPriority @default(MEDIUM)
+  citizenId   String
+  categoryId  String
+  deletedAt   DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  citizen     User                  @relation("CitizenComplaints", fields: [citizenId], references: [id], onDelete: Restrict)
+  category    Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  assignments Assignment[]
+  updates     ComplaintUpdate[]
+  feedback    Feedback?
+  attachments ComplaintAttachment[]
+
+  @@index([citizenId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Assignment {
+  id           String    @id @default(uuid())
+  complaintId  String
+  staffId      String
+  assignedById String
+  isActive     Boolean   @default(true)
+  assignedAt   DateTime  @default(now())
+  unassignedAt DateTime?
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+
+  staff User @relation("StaffAssignments", fields: [staffId], references: [id], onDelete: Restrict)
+
+  assignedBy User @relation("AdminAssignments", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([complaintId])
+  @@index([staffId])
+  @@index([assignedById])
+  @@index([isActive])
+}
+
+model ComplaintUpdate {
+  id             String          @id @default(uuid())
+  complaintId    String
+  updatedById    String
+  previousStatus ComplaintStatus
+  newStatus      ComplaintStatus
+  note           String?
+  createdAt      DateTime        @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+
+  updatedBy User @relation("ComplaintStatusUpdates", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([complaintId, createdAt])
+  @@index([updatedById])
+}
+
+model Feedback {
+  id          String   @id @default(uuid())
+  complaintId String   @unique
+  citizenId   String
+  rating      Int
+  comment     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+  citizen   User      @relation("CitizenFeedbacks", fields: [citizenId], references: [id], onDelete: Restrict)
+
+  @@index([citizenId])
+  @@index([rating])
+}
+
+model ComplaintAttachment {
+  id          String   @id @default(uuid())
+  complaintId String
+  url         String
+  publicId    String
+  fileName    String?
+  createdAt   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Restrict)
+
+  @@index([complaintId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+
+enum ServiceApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  RISK_REVIEW
+}
+
+model ServiceApplication {
+  id              String                   @id @default(uuid())
+  applicationNo   String                   @unique
+  serviceType     String
+  applicantName   String
+  applicantPhone  String
+  applicantAddress String
+  details         String?
+  feeAmount       Decimal                  @db.Decimal(10, 2)
+  status          ServiceApplicationStatus @default(SUBMITTED)
+  citizenId       String
+  deletedAt       DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  citizen         User                     @relation(fields: [citizenId], references: [id], onDelete: Restrict)
+  payments        Payment[]
+
+  @@index([citizenId, createdAt])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  applicationId     String
+  userId            String
+  tranId            String        @unique
+  sessionKey        String?
+  valId             String?
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("BDT")
+  status            PaymentStatus @default(PENDING)
+  gatewayPageUrl    String?
+  bankTranId        String?
+  cardType          String?
+  riskLevel         Int?
+  paidAt            DateTime?
+  gatewayResponse   Json?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  application       ServiceApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId])
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?
+  action      String
+  entity      String
+  entityId    String
+  oldValue    Json?
+  newValue    Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
