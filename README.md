@@ -19,9 +19,6 @@ The server uses port `5000` by default.
 
 Set `SSLCOMMERZ_IS_LIVE=false`. Use the sandbox Store ID and Store Password issued for your SSLCommerz sandbox merchant account. `API_BASE_URL` must be a public HTTPS URL because SSLCommerz must be able to reach the success, failure, cancellation and IPN endpoints.
 
-Configure the IPN URL in the SSLCommerz merchant dashboard as:
-
-`https://YOUR_PUBLIC_API_DOMAIN/api/v1/payments/ipn`
 
 Never put gateway credentials in Postman, source code, or a committed `.env` file.
 

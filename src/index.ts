@@ -19,6 +19,7 @@ import paymentRoutes from "./routes/payment.routes";
 import auditRoutes from "./routes/audit.routes";
 
 const app = express();
+app.set("trust proxy", 1);
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:3000")
   .split(",")
   .map((origin) => origin.trim());
