@@ -139,10 +139,12 @@ export const getComplaintById: RequestHandler = async (
     const complaint = await prisma.complaint.findFirst({
       where: {
         id,
-        citizenId: req.user!.userId,
+        ...(req.user!.role === "CITIZEN" ? { citizenId: req.user!.userId } : {}),
         deletedAt: null,
       },
       include: {
+        citizen: { select: { id: true, name: true, email: true, phone: true } },
+        attachments: true,
         category: {
           select: {
             id: true,
@@ -322,6 +324,50 @@ export const deleteComplaint: RequestHandler = async (
       success: true,
       message: "Complaint deleted successfully",
       data: deletedComplaint,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+export const getAllComplaints: RequestHandler = async (req, res, next) => {
+  try {
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
+    const status = typeof req.query.status === "string" ? req.query.status : undefined;
+    const priority = typeof req.query.priority === "string" ? req.query.priority : undefined;
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const where = {
+      deletedAt: null,
+      ...(status ? { status: status as never } : {}),
+      ...(priority ? { priority: priority as never } : {}),
+      ...(search ? {
+        OR: [
+          { title: { contains: search, mode: "insensitive" as const } },
+          { location: { contains: search, mode: "insensitive" as const } },
+        ],
+      } : {}),
+    };
+    const [complaints, total] = await Promise.all([
+      prisma.complaint.findMany({
+        where,
+        include: {
+          category: { select: { id: true, name: true } },
+          citizen: { select: { id: true, name: true, email: true } },
+          assignments: { where: { isActive: true }, include: { staff: { select: { id: true, name: true } } } },
+        },
+        orderBy: { createdAt: req.query.sort === "oldest" ? "asc" : "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.complaint.count({ where }),
+    ]);
+    res.status(200).json({
+      success: true,
+      message: "Complaints retrieved successfully",
+      data: complaints,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
     next(error);
