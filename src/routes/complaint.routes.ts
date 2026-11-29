@@ -5,7 +5,7 @@ import authMiddleware from "../middlewares/auth.middleware";
 import authorize from "../middlewares/role.middleware";
 import validate from "../middlewares/validate.middleware";
 
-import { createComplaint, getMyComplaints, getComplaintById, updateComplaint, deleteComplaint } from "../controllers/complaint.controller";
+import { getAllComplaints, createComplaint, getMyComplaints, getComplaintById, updateComplaint, deleteComplaint } from "../controllers/complaint.controller";
 
 import { createComplaintSchema, updateComplaintSchema } from "../validators/complaint.validator";
 
@@ -21,6 +21,14 @@ router.post(
 
 
 router.get(
+  "/",
+  authMiddleware,
+  authorize("ADMIN"),
+  getAllComplaints
+);
+
+
+router.get(
   "/my-complaints",
   authMiddleware,
   authorize("CITIZEN"),
@@ -31,7 +39,7 @@ router.get(
 router.get(
   "/:id",
   authMiddleware,
-  authorize("CITIZEN"),
+  authorize("CITIZEN", "STAFF", "ADMIN"),
   getComplaintById
 );
 
