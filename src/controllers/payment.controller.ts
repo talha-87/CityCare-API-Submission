@@ -4,6 +4,8 @@ import prisma from "../lib/prisma";
 import { createAuditLog } from "../services/audit.service";
 import { initiateSslcommerzSession, validateSslcommerzPayment } from "../services/sslcommerz.service";
 
+const frontendUrl = () => (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
+
 const finalizePayment = async (payload: Record<string, unknown>, ipAddress?: string) => {
   const tranId = String(payload.tran_id || "");
   const payment = await prisma.payment.findUnique({ where: { tranId } });
@@ -148,13 +150,9 @@ export const initiatePayment: RequestHandler = async (req, res, next) => {
 export const sslcommerzSuccess: RequestHandler = async (req, res, next) => {
   try {
     const payment = await finalizePayment(req.body as Record<string, unknown>, req.ip);
-    res.status(200).json({
-      success: true,
-      message: payment.status === "PAID" ? "Payment verified successfully" : "Payment requires manual risk review",
-      data: { paymentId: payment.id, tranId: payment.tranId, status: payment.status },
-    });
+    res.redirect(303, `${frontendUrl()}/payment/success?tranId=${encodeURIComponent(payment.tranId)}&status=${payment.status}`);
   } catch (error) {
-    next(error);
+    res.redirect(303, `${frontendUrl()}/payment/cancel?status=failed`);
   }
 };
 
@@ -192,7 +190,7 @@ export const sslcommerzFail: RequestHandler = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({ success: true, message: "Payment failure callback processed", data: { tranId } });
+    res.redirect(303, `${frontendUrl()}/payment/cancel?status=failed&tranId=${encodeURIComponent(tranId)}`);
   } catch (error) {
     next(error);
   }
@@ -219,7 +217,7 @@ export const sslcommerzCancel: RequestHandler = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({ success: true, message: "Payment cancellation callback processed", data: { tranId } });
+    res.redirect(303, `${frontendUrl()}/payment/cancel?status=cancelled&tranId=${encodeURIComponent(tranId)}`);
   } catch (error) {
     next(error);
   }
