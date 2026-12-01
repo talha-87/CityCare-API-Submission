@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "seed:admin": "ts-node-dev --transpile-only src/scripts/seed-admin.ts",
     "prisma:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "seed:staff": "ts-node-dev --transpile-only src/scripts/seed-staff.ts"
   },
   "keywords": [],
   "author": "",

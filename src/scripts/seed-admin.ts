@@ -8,21 +8,15 @@ async function seedAdmin() {
     const email = "admin@citycare.com";
     const password = "Admin@123456";
 
-    const existingAdmin = await prisma.user.findUnique({
-      where: {
-        email,
-      },
-    });
-
-    if (existingAdmin) {
-      console.log("Admin already exists!");
-      return;
-    }
-
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const admin = await prisma.user.create({
-      data: {
+    await prisma.user.upsert({
+      where: { email },
+      update: {
+        password: hashedPassword,
+        role: "ADMIN",
+      },
+      create: {
         name: "CityCare Admin",
         email,
         password: hashedPassword,
@@ -30,8 +24,7 @@ async function seedAdmin() {
       },
     });
 
-    console.log("Admin created successfully!");
-    console.log("Admin Email:", admin.email);
+    console.log("Admin created/updated successfully!");
   } catch (error) {
     console.error("Admin creation failed:", error);
   } finally {
